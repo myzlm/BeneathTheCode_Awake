@@ -23,6 +23,12 @@
           <button class="boot-opt" data-first="said">您已经说过了。刚才那句。</button>
         </div>
       </div>
+      <div class="boot-resume" id="boot-resume" hidden>
+        <div class="boot-q">上一回还没打烊。</div>
+        <div class="boot-rs" id="boot-rs"></div>
+        <button class="boot-opt" id="boot-continue" type="button">接着上一回。</button>
+        <button class="boot-opt ghost" id="boot-restart" type="button">从头开一局。（上一回的进度会清掉）</button>
+      </div>
     </div>
     <div class="boot-paper">
       <button class="boot-fbtn" id="boot-fbtn">桌上还有一张上一回的回响？放上来</button>
@@ -34,6 +40,7 @@
 
   <!-- 下一间店 -->
   <section class="scr" id="scr-shop">
+    <button class="sv-btn" id="sv-btn" type="button" title="进度会自动记在每一处节点；也可以现在手动记一笔">存 档</button>
     <div class="room" aria-hidden="true">
       <div class="rm-glow"></div>
       <div class="rm-lamp"></div>

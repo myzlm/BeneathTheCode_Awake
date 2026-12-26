@@ -633,3 +633,30 @@ button { font-family: inherit; }
   .rm-lamp, .rm-glow, .tk.gl, #app.gl .room, .tm-h::after,
   .boot-log .bl:last-child::after { animation: none; }
 }
+
+/* ============================================================
+   v4 · 存档
+   ============================================================ */
+.boot-resume { margin-top: 24px; opacity: 0; transition: opacity .5s ease; }
+.boot-resume.on { opacity: 1; }
+.boot-rs {
+  font-family: var(--mono); font-size: 10.5px; line-height: 1.9; letter-spacing: .1em;
+  color: #6f8a76; margin: -6px 0 14px;
+}
+.boot-opt.ghost { color: #8ea591; border-color: rgba(120, 150, 128, .16); background: transparent; }
+.boot-opt.ghost:hover { color: #cfe0cf; border-color: rgba(160, 190, 168, .4); }
+
+.sv-btn {
+  position: absolute; right: clamp(14px, 3vw, 34px); top: 14px; z-index: 7;
+  background: rgba(8, 7, 5, .5); border: 1px solid rgba(190, 160, 100, .26);
+  color: #8f7d5a; font-family: var(--mono); font-size: 9.5px; letter-spacing: .24em;
+  padding: 6px 10px 6px 13px; cursor: pointer;
+  transition: color .2s, border-color .2s, background .2s;
+}
+.sv-btn:hover { color: #f0e4c8; border-color: rgba(230, 200, 130, .55); background: rgba(24, 18, 10, .7); }
+.sv-btn.done { color: #a6e6b8; border-color: rgba(140, 200, 160, .5); }
+.sv-btn:focus-visible { outline: 1px solid rgba(235, 200, 130, .8); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .sv-btn { right: 10px; top: 10px; padding: 5px 8px 5px 10px; font-size: 9px; }
+  .boot-rs { font-size: 9.5px; }
+}

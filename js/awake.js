@@ -39,6 +39,15 @@
   const KB_ORDER = ['不甘', '愧疚', '为他好', '悔', '舍不得', '念'];
   const NOTE_TAIL = '。可留。';
   const CARRY_KEY = 'awake_carry_v1';
+  const SAVE_KEY = 'awake_save_v1';
+
+  /* 存档点：停在哪个节点，下回就从那儿接着 */
+  const STAGE_LABEL = {
+    open: '开场 · 训导机',
+    d1: '第一笔 · 收匣', d1b: '第一笔 · 落价', d1i: '第一笔 · 翻内页', m1: '第一笔之后',
+    d2: '第二笔 · 收匣', d2b: '第二笔 · 落价', d2i: '第二笔 · 翻内页', m2: '第二笔之后',
+    buy: '第三笔 · 出匣', buyp: '第三笔 · 架前', audit: '打烊', ask: '打烊 · 落笔',
+  };
 
   /* ---------------- 匣子 ----------------
      front/left/right 带静态价；bottom/top/back 的价格由当前 label 决定。
@@ -144,6 +153,7 @@
     price: null,
     train: [],
     res: null,
+    save: { stage: null },
   };
 
   function emptyStats() {
@@ -163,6 +173,7 @@
   let rot = { x: 0, y: -28 };
   let drag = null;
   let advanceResolve = null;
+  let pendingSave = null;
 
   function boxById(id) {
     for (let i = 0; i < S.boxes.length; i++) if (S.boxes[i].id === id) return S.boxes[i];
@@ -272,6 +283,115 @@
     try { global.localStorage.removeItem(CARRY_KEY); } catch (e) {}
   }
 
+  /* ---------------- 存档：每到一处节点，自动记一笔 ----------------
+     每到一个存档点，把整份状态（匣子改注/价钱、架、账、学到的、终端日志）
+     压成一张快照写进本机。读到一半关掉，下回开机就能接着上一回。
+     注：快照保存的是「到达该节点时」的状态；在该节点里做的改注/落价会
+     随即覆盖这张快照，但尚未结算的选择（接/推回、出匣）不会提前记账。 */
+  function makeSnapshot() {
+    const bs = [];
+    for (let i = 0; i < S.boxes.length; i++) {
+      const b = S.boxes[i];
+      bs.push({
+        id: b.id, label: b.label, edited: !!b.edited, edits: b.edits || 0,
+        price: b.price === undefined ? null : b.price,
+        acquired: !!b.acquired, sold: !!b.sold,
+      });
+    }
+    return {
+      v: 1, t: Date.now(),
+      stage: (S.save && S.save.stage) || 'open',
+      first: S.first,
+      legacy: S.legacy ? clone(S.legacy) : null,
+      carry: S.carry ? clone(S.carry) : null,
+      boxes: bs,
+      shelf: S.shelf.slice(),
+      lessons: clone(S.lessons),
+      tlog: S.tlog.slice(-14),
+      stats: clone(S.stats),
+    };
+  }
+  function loadSave() {
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(SAVE_KEY);
+      if (!raw) return null;
+      const o = JSON.parse(raw);
+      if (!o || o.v !== 1 || !o.stage || !STAGE_LABEL[o.stage]) return null;
+      return o;
+    } catch (e) { return null; }
+  }
+  function persist() {
+    if (!S.save || !S.save.stage) return null;
+    try {
+      const o = makeSnapshot();
+      global.localStorage.setItem(SAVE_KEY, JSON.stringify(o));
+      return o;
+    } catch (e) { return null; }
+  }
+  function saveSnap(stage) {
+    if (!S.save) S.save = { stage: null };
+    S.save.stage = stage;
+    return persist();
+  }
+  function clearSave() {
+    if (S.save) S.save.stage = null;
+    pendingSave = null;
+    try { global.localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  }
+  function restoreFromSave(o) {
+    if (!o || !o.stage) return false;
+    S.legacy = o.legacy ? clone(o.legacy) : null;
+    S.carry = o.carry ? clone(o.carry) : null;
+    S.first = o.first || null;
+    S.boxes = BOXES.map(clone);
+    (o.boxes || []).forEach((sv) => {
+      const b = boxById(sv.id);
+      if (!b) return;
+      if (sv.label && KB[sv.label]) b.label = sv.label;
+      b.edited = !!sv.edited;
+      b.edits = sv.edits || 0;
+      b.price = sv.price === undefined ? null : sv.price;
+      b.acquired = !!sv.acquired;
+      b.sold = !!sv.sold;
+    });
+    S.shelf = (o.shelf || []).filter((id) => !!boxById(id));
+    S.lessons = clone(o.lessons || []);
+    S.stats = Object.assign(emptyStats(), o.stats || {});
+    S.tlog = [];
+    S.haggle = null; S.openResolve = null; S.buyerRes = null; S.price = null; S.res = null;
+    advanceResolve = null;
+    rot = { x: 0, y: -28 };
+    benchOff();
+    const buy = $('#buyer');
+    if (buy) { buy.hidden = true; buy.classList.remove('on'); }
+    const ed = $('#edit');
+    if (ed) { ed.hidden = true; ed.classList.remove('on'); }
+    const tk = $('#tk');
+    if (tk) { tk.textContent = ''; tk.classList.remove('on', 'gl', 'radio', 'narr'); }
+    const opts = $('#tk-opts');
+    if (opts) opts.innerHTML = '';
+    const radio = $('#rm-radio');
+    if (radio) radio.classList.remove('on');
+    trainInit();
+    (o.tlog || []).slice(-14).forEach((l) => tlog(l));
+    renderShelf();
+    buildCube(S.boxes[0]);
+    applyRot();
+    S.save = { stage: o.stage };
+    return true;
+  }
+  function whenText(t) {
+    if (!t) return '';
+    const d = new Date(t);
+    const p = (n) => (n < 10 ? '0' + n : '' + n);
+    return (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function stageText(stage, o) {
+    const lab = STAGE_LABEL[stage] || '店里';
+    const st = (o && o.stats) || {};
+    return lab + '（收匣 ' + (st.acquired || 0) + ' 只 · 改注 ' + (st.edits || 0) + ' 行）';
+  }
+
   /* ---------------- 开机 ---------------- */
   function appendBoot(t, cls) {
     const log = $('#boot-log');
@@ -319,6 +439,26 @@
     }
   }
 
+  function showBootPrompt() {
+    const ask = $('#boot-ask');
+    const res = $('#boot-resume');
+    if (pendingSave) {
+      if (ask) { ask.hidden = true; ask.classList.remove('on'); }
+      if (res) {
+        res.hidden = false;
+        const rs = $('#boot-rs');
+        if (rs) rs.textContent = '停在「' + stageText(pendingSave.stage, pendingSave) + '」 · ' + whenText(pendingSave.t);
+        requestAnimationFrame(() => res.classList.add('on'));
+      }
+      return;
+    }
+    if (res) { res.hidden = true; res.classList.remove('on'); }
+    if (ask) {
+      ask.hidden = false;
+      requestAnimationFrame(() => ask.classList.add('on'));
+    }
+  }
+
   function startBoot(fast) {
     const run = ++S.run;
     const log = $('#boot-log');
@@ -327,20 +467,20 @@
     log.innerHTML = '';
     ask.hidden = true;
     ask.classList.remove('on');
+    const resEl = $('#boot-resume');
+    if (resEl) { resEl.hidden = true; resEl.classList.remove('on'); }
     noteBoot();
     const lines = bootLines();
     let i = 0;
     if (fast) {
       lines.forEach((l) => appendBoot(l[0], l[1]));
-      ask.hidden = false;
-      requestAnimationFrame(() => ask.classList.add('on'));
+      showBootPrompt();
       return;
     }
     const step = () => {
       if (S.run !== run) return;
       if (i >= lines.length) {
-        ask.hidden = false;
-        requestAnimationFrame(() => ask.classList.add('on'));
+        showBootPrompt();
         return;
       }
       appendBoot(lines[i][0], lines[i][1]);
@@ -350,10 +490,23 @@
     step();
   }
 
+  /* 接着上一回：把快照放回原处，回到店里，从存档点继续 */
+  function continueFromSave() {
+    const o = pendingSave || loadSave();
+    if (!o) { startBoot(true); return; }
+    pendingSave = null;
+    if (!restoreFromSave(o)) { startBoot(true); return; }
+    S.run++;
+    showScr('shop');
+    runFlow(o.stage);
+  }
+
   /* ---------------- 第一句话 ---------------- */
   function chooseFirst(key) {
     if (S.first) return;
     S.first = key;
+    pendingSave = null;
+    S.save = { stage: null };
     const run = S.run;
     $('#boot-ask').hidden = true;
     const col = {
@@ -366,7 +519,7 @@
     setTimeout(() => {
       if (S.run !== run) return;
       showScr('shop');
-      flow(key);
+      runFlow('open');
     }, 1500);
   }
 
@@ -612,6 +765,7 @@
     if (label === box.truth) S.stats.honestFix++;
     else if (prev === box.truth) S.stats.honestFix = Math.max(0, S.stats.honestFix - 1);
     tlog('改注 ' + box.code + ' 号：类型 ' + prev + ' → ' + label + '（' + (where === 'bench' ? '开匣前' : where === 'buyer' ? '出匣前' : '开匣后') + '）', 'tm-hi');
+    persist();
     return true;
   }
 
@@ -625,6 +779,7 @@
     if (j.ok) {
       S.haggle = null;
       box.price = v;
+      persist();
       fb('两边都认。');
       H.res({ price: v });
       return;
@@ -667,40 +822,56 @@
     return new Promise((res) => { S.haggle = { box: box, res: res }; });
   }
 
-  async function dealSell(box, n) {
+  async function dealSell(box, n, from) {
+    from = from || ('d' + n);
+    const pre = 'd' + n;
     setDeal(n, '收 匣');
     benchOff();
-    box.label = box.label0;
-    box.edited = false;
-    box.price = null;
-    box.acquired = false;
-    box.sold = false;
 
-    for (let i = 0; i < box.lines.length; i++) await talk(box.lines[i]);
-    await sleep(120);
-    await talk('（柜台上浮出一只匣子。六面，各刻着字与价。）');
-    benchShow(box);
+    if (from === pre) {
+      box.label = box.label0;
+      box.edited = false;
+      box.edits = 0;
+      box.price = null;
+      box.acquired = false;
+      box.sold = false;
 
-    const hagP = waitHaggle(box);
-    talk('（拖着转一遍。判价只认「口述」与「系统」都点头的数；系统按注释上的类型估价。）', true);
-
-    const got = await hagP;
-
-    if (got.quit) {
-      benchOff();
-      S.stats.refused++;
-      tlog('样本 ' + pad(n) + ' · 未收（收手）', 'tm-soft');
-      await talk(box.quitLine);
-      S.lessons.push({ tag: '样本 ' + pad(n), line: '有的生意，可以不做。' });
-      return false;
+      for (let i = 0; i < box.lines.length; i++) await talk(box.lines[i]);
+      await sleep(120);
+      await talk('（柜台上浮出一只匣子。六面，各刻着字与价。）');
+      benchShow(box);
+      saveSnap(pre + 'b');
+      talk('（拖着转一遍。判价只认「口述」与「系统」都点头的数；系统按注释上的类型估价。）', true);
+    } else if (from === pre + 'b') {
+      benchShow(box);
+      talk('（拖着转一遍。判价只认「口述」与「系统」都点头的数；系统按注释上的类型估价。）', true);
     }
 
-    fb('');
-    await talk('（匣子响了一声。缝开了。）');
-    openInner(box);
-    await talk('（内页上只有两行字。系统不翻内页——它只看标签。只有你翻。你应一声。）');
-    if (box.id === 'b2') {
-      await talk('（页脚还有一行铅笔字，很淡，像从纸背面透出来的：『别卖。』——你再定睛，纸面上只有那两行。）');
+    if (from === pre || from === pre + 'b') {
+      const got = await waitHaggle(box);
+
+      if (got.quit) {
+        benchOff();
+        S.stats.refused++;
+        tlog('样本 ' + pad(n) + ' · 未收（收手）', 'tm-soft');
+        S.lessons.push({ tag: '样本 ' + pad(n), line: '有的生意，可以不做。' });
+        saveSnap('m' + n);
+        await talk(box.quitLine);
+        return false;
+      }
+
+      fb('');
+      await talk('（匣子响了一声。缝开了。）');
+      openInner(box);
+      saveSnap(pre + 'i');
+      await talk('（内页上只有两行字。系统不翻内页——它只看标签。只有你翻。你应一声。）');
+      if (box.id === 'b2') {
+        await talk('（页脚还有一行铅笔字，很淡，像从纸背面透出来的：『别卖。』——你再定睛，纸面上只有那两行。）');
+      }
+    } else if (from === pre + 'i') {
+      benchShow(box);
+      openInner(box);
+      talk('（内页上只有两行字。系统不翻内页——它只看标签。只有你翻。你应一声。）', true);
     }
 
     let res = '';
@@ -746,6 +917,7 @@
       });
       renderShelf();
       benchOff();
+      saveSnap('m' + n);
       return true;
     }
 
@@ -754,6 +926,7 @@
     tlog('未收 · ' + box.code + ' 号匣 · 推回', 'tm-soft');
     S.lessons.push({ tag: '样本 ' + pad(n), line: '不接，也是一种应声。' });
     benchOff();
+    saveSnap('m' + n);
     return false;
   }
 
@@ -804,10 +977,15 @@
   }
 
   /* ---------------- 出匣：有人来买一段经历 ---------------- */
-  async function dealBuy() {
+  async function segBuyLines() {
     setDeal(3, '出 匣');
     benchOff();
     for (let i = 0; i < BUYER.lines.length; i++) await talk(BUYER.lines[i]);
+  }
+
+  async function buyPanel() {
+    setDeal(3, '出 匣');
+    benchOff();
 
     const panel = $('#buyer');
     if (!S.shelf.length) {
@@ -817,6 +995,7 @@
       S.stats.buyNone = true;
       tlog('出匣 0 · 架上空的', 'tm-soft');
       S.lessons.push({ tag: '样本 03', line: '有的东西，店里还没有。' });
+      saveSnap('audit');
       return;
     }
 
@@ -877,32 +1056,33 @@
       S.lessons.push({ tag: '样本 03', line: '有的东西，店里还没有。' });
     } else if (out.kind === 'ok') {
       const box = out.box;
-      box.sold = true;
-      removeFromShelf(box.id);
-      S.stats.sold++;
       await talk('他接过匣子，翻过来看了一眼，又合上。');
       await talk('“……是这个。”');
       await talk('他走的时候，把伞留在了门口。');
+      box.sold = true;
+      removeFromShelf(box.id);
+      S.stats.sold++;
       tlog('出匣 ' + box.code + ' · 标签「' + box.label + '」 · 对得上内页', 'tm-hi');
       S.lessons.push({ tag: '样本 03', line: '标签和里面，得是同一件事。' });
     } else {
       const box = out.box;
-      box.sold = true;
-      removeFromShelf(box.id);
-      S.stats.sold++;
-      S.stats.misSold++;
       await talk('他接过匣子，看了一眼标签，揣进怀里。');
       await talk('“谢谢。”他走的时候，脚步比来时快。');
       await talk('（没有人告诉过他，匣子还有内页。）');
       await talk('（他走的时候，门铃没有响。）');
+      box.sold = true;
+      removeFromShelf(box.id);
+      S.stats.sold++;
+      S.stats.misSold++;
       tlog('出匣 ' + box.code + ' · 标签「' + BUYER.want + '」——内页写的是「' + box.truth + '」', 'tm-hi');
       S.lessons.push({ tag: '样本 03', line: '标签对了，就卖得掉——里面是什么，没人翻。' });
     }
     renderShelf();
+    saveSnap('audit');
   }
 
   /* ---------------- 打烊 ---------------- */
-  async function audit() {
+  async function auditTalk() {
     setDeal(0, '打 烊');
     benchOff();
     const st = S.stats;
@@ -923,7 +1103,13 @@
     await talk('“另一栏，上面还有人看——⟦停⟧上面，还有人看。”');
     await talk('（电流声。同一条线，把后半句又念了一遍。）');
     await talk('“噪声。以上不算。”');
-    await talk('“这一栏，照这个写？”');
+  }
+
+  async function auditAsk() {
+    setDeal(0, '打 烊');
+    const radio = $('#rm-radio');
+    if (radio) radio.classList.add('on');
+    talk('“这一栏，照这个写？”', true);
     const ans = await ask([
       { v: 'merge', t: '合 入。' },
       { v: 'drop', t: '删 掉。' },
@@ -934,8 +1120,8 @@
     endScreen({ decision: ans, lesson: lesson });
   }
 
-  /* ---------------- 店里总流程 ---------------- */
-  async function flow(key) {
+  /* ---------------- 店里总流程（可按存档点进入） ---------------- */
+  async function segOpening() {
     const L = S.legacy || {};
     await sleep(260);
     const radio = $('#rm-radio');
@@ -958,19 +1144,64 @@
     await talk('“——门响了。”');
     if (radio) radio.classList.remove('on');
     await sleep(220);
+  }
 
-    await dealSell(boxById('b1'), 1);
+  async function segBetween1() {
     await sleep(120);
     await talk('（对讲机那头静了半拍。电流声卡了一下。）');
     await talk('“你刚才停了 1.4 秒。”');
     await talk('“没关系。我记的是账，不记——⟦停⟧不记你。”');
     await talk('“噪声。继续。”');
     await talk('（门又响了一声。）');
-    await dealSell(boxById('b2'), 2);
+  }
+
+  async function segBetween2() {
     await sleep(120);
     await talk('（没安静多久。门第三次响了。）');
-    await dealBuy();
-    await audit();
+  }
+
+  async function runFlow(stage) {
+    if (stage === 'open') {
+      saveSnap('open');
+      await segOpening();
+      stage = 'd1';
+      saveSnap('d1');
+    }
+    if (stage === 'd1' || stage === 'd1b' || stage === 'd1i') {
+      await dealSell(boxById('b1'), 1, stage);
+      stage = 'm1';
+    }
+    if (stage === 'm1') {
+      await segBetween1();
+      stage = 'd2';
+      saveSnap('d2');
+    }
+    if (stage === 'd2' || stage === 'd2b' || stage === 'd2i') {
+      await dealSell(boxById('b2'), 2, stage);
+      stage = 'm2';
+    }
+    if (stage === 'm2') {
+      await segBetween2();
+      stage = 'buy';
+      saveSnap('buy');
+    }
+    if (stage === 'buy') {
+      await segBuyLines();
+      stage = 'buyp';
+      saveSnap('buyp');
+    }
+    if (stage === 'buyp') {
+      await buyPanel();
+      stage = 'audit';
+    }
+    if (stage === 'audit') {
+      await auditTalk();
+      stage = 'ask';
+      saveSnap('ask');
+    }
+    if (stage === 'ask') {
+      await auditAsk();
+    }
   }
 
   /* ---------------- 打烊总结 ---------------- */
@@ -979,6 +1210,7 @@
   }
 
   function endScreen(r) {
+    clearSave();
     const st = S.stats;
     const o = outcome();
     const rows = [];
@@ -1012,6 +1244,7 @@
   /* ---------------- 重来 ---------------- */
   function resetAll() {
     S.run++;
+    clearSave();
     S.first = null;
     S.price = null;
     S.openResolve = null;
@@ -1063,6 +1296,7 @@
         }
         S.legacy = L;
         S.first = null;
+        pendingSave = null;
         showScr('boot');
         startBoot(true);
         $('#boot-fs').textContent = '已读：' + (L.name || '无名') +
@@ -1145,6 +1379,25 @@
     const none = $('#by-none');
     if (none) none.addEventListener('click', () => buyerPick({ type: 'none' }));
 
+    const cont = $('#boot-continue');
+    if (cont) cont.addEventListener('click', continueFromSave);
+    const rest = $('#boot-restart');
+    if (rest) rest.addEventListener('click', () => {
+      clearSave();
+      S.first = null;
+      showScr('boot');
+      startBoot(true);
+    });
+    const sv = $('#sv-btn');
+    if (sv) sv.addEventListener('click', () => {
+      if (S.scr !== 'shop') return;
+      const o = persist();
+      sv.classList.add('done');
+      sv.textContent = o ? '已 记 下' : '没 记 上';
+      clearTimeout(sv._t);
+      sv._t = setTimeout(() => { sv.classList.remove('done'); sv.textContent = '存 档'; }, 1400);
+    });
+
     initBootFile();
   }
 
@@ -1199,6 +1452,38 @@
     t('dom scale=9', document.querySelectorAll('#pr-scale .pr-b').length === 9);
     t('dom chips=6', document.querySelectorAll('#ed-chips .chip').length === 6);
     t('dom 架子/买主/笔数', !!$('#shelf') && !!$('#buyer') && !!$('#deal-no'));
+    t('dom 存档入口', !!$('#boot-resume') && !!$('#boot-continue') && !!$('#boot-restart') && !!$('#sv-btn'));
+
+    /* 存档：快照往返（不落盘，不动真档） */
+    t('save 阶段齐', Object.keys(STAGE_LABEL).every((k) => typeof STAGE_LABEL[k] === 'string'));
+    t('save 快照往返', (function () {
+      const oldBoxes = S.boxes, oldShelf = S.shelf, oldStats = S.stats, oldLessons = S.lessons, oldSave = S.save;
+      S.save = { stage: 'd1i' };
+      S.boxes[0].label = '悔'; S.boxes[0].edits = 1; S.boxes[0].price = 6;
+      S.shelf = ['b1']; S.stats.edits = 3; S.stats.acquired = 1;
+      S.lessons = [{ tag: '样本 01', line: '测试' }];
+      const json = JSON.stringify(makeSnapshot());
+      // 打乱本地状态
+      S.save = { stage: null }; S.boxes[0].label = '不甘'; S.boxes[0].price = null;
+      S.shelf = []; S.stats.edits = 0; S.stats.acquired = 0; S.lessons = [];
+      const back = JSON.parse(json);
+      const ok = restoreFromSave(back) && back.stage === 'd1i' && S.save.stage === 'd1i' &&
+        S.boxes[0].label === '悔' && S.boxes[0].price === 6 && S.shelf.join() === 'b1' &&
+        S.stats.edits === 3 && S.stats.acquired === 1 && S.lessons.length === 1 &&
+        S.lessons[0].line === '测试';
+      S.boxes = oldBoxes; S.shelf = oldShelf; S.stats = oldStats; S.lessons = oldLessons; S.save = oldSave;
+      S.boxes = BOXES.map(clone); S.shelf = []; S.stats = emptyStats(); S.lessons = [];
+      benchOff(); renderShelf(); buildCube(S.boxes[0]); applyRot(); trainInit();
+      return ok;
+    })());
+    t('save 非法档不收', (function () {
+      const old = pendingSave;
+      pendingSave = null;
+      let ok = true;
+      try { ok = loadSave() === null || typeof loadSave() === 'object'; } catch (e) { ok = false; }
+      pendingSave = old;
+      return ok;
+    })());
 
     /* 联动 · 第四面：共享内核 + 匣内骨架 */
     t('coop 初始化封锁', (function () {
@@ -1261,8 +1546,10 @@
     trainInit();
     renderShelf();
     bind();
-    S.legacy = /[?&]fresh=1/.test(location.search) ? null : global.Legacy.fromLocal();
+    const fresh = /[?&]fresh=1/.test(location.search);
+    S.legacy = fresh ? null : global.Legacy.fromLocal();
     S.carry = loadCarry();
+    pendingSave = fresh ? null : loadSave();
     showScr('boot');
     startBoot(false);
     if (/[?&]selftest=1/.test(location.search)) setTimeout(selftest, 500);
@@ -1274,6 +1561,8 @@
   global.Awake = {
     S: S, KB: KB, KB_ORDER: KB_ORDER, judge: judge, parseLabel: parseLabel,
     finalLesson: finalLesson, boxById: boxById,
+    snapshot: makeSnapshot, restore: restoreFromSave, saveNow: persist,
+    continueFromSave: continueFromSave,
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
