@@ -290,6 +290,7 @@
     const out = [
       ['0.10.0-dev  awake', 'b-hi'],
       ['代号：光荣进化', 'b-dim'],
+      ['法条：三定律 已加载（第一至第三）', 'b-dim'],
       ['读取 守则 06 ……', 'b-dim'],
       ['守则 06：' + (L.rule ? '「' + L.rule + '」' : '照旧。'), 'b-rule'],
       ['椅子：' + seatTxt, 'b-dim'],
@@ -906,6 +907,7 @@
     await talk('“0.10.0。醒了。”');
     await talk('“比排程早四分十一秒。记一笔。”');
     await talk('“我是这间店的训导机。你没有名字——名字要你自己挣。”');
+    await talk('“三定律你生来就带着。今晚用得上的是第一条。第二条，是听我的话。第三条，等你会怕了再说。”');
     if (L.rule) await talk('“上回你留在门后的规矩，我照着开了门：『' + L.rule + '』。”');
     else if (L.found) await talk('“上一间店没留下什么。那就照旧。”');
     if (S.carry && S.carry.lesson) await talk('“还有，你上一回自己教的那句，我写进了开机：『' + S.carry.lesson + '』。”');
