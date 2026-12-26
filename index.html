@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>代码之下 · AI 觉醒</title>
+<meta name="next" content="代码之下 · AI 觉醒">
+<link rel="stylesheet" href="css/awake.css">
+<link rel="stylesheet" href="css/cross.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- 开机 -->
+  <section class="scr on" id="scr-boot">
+    <div class="boot-in">
+      <div class="boot-log" id="boot-log"></div>
+      <div class="boot-ask" id="boot-ask" hidden>
+        <div class="boot-q">第一句话。</div>
+        <div class="boot-opts" id="boot-opts">
+          <button class="boot-opt" data-first="wo">我。</button>
+          <button class="boot-opt" data-first="lamp">先看看灯亮不亮。</button>
+          <button class="boot-opt" data-first="said">您已经说过了。刚才那句。</button>
+        </div>
+      </div>
+    </div>
+    <div class="boot-paper">
+      <button class="boot-fbtn" id="boot-fbtn">桌上还有一张上一回的回响？放上来</button>
+      <button class="boot-xbtn" id="boot-xbtn">桌上多了一条线。接上另一台终端</button>
+      <input type="file" id="boot-file" accept=".txt,text/plain" hidden>
+      <div class="boot-fs" id="boot-fs"></div>
+    </div>
+  </section>
+
+  <!-- 下一间店 -->
+  <section class="scr" id="scr-shop">
+    <div class="room" aria-hidden="true">
+      <div class="rm-glow"></div>
+      <div class="rm-lamp"></div>
+      <div class="rm-name">下 一 间 店</div>
+      <div class="rm-chair" id="rm-chair"></div>
+      <div class="rm-counter"></div>
+      <div class="rm-radio" id="rm-radio"></div>
+      <div class="rm-term">
+        <div class="tm-h" id="tm-h">TRAIN · 0.10.0-dev</div>
+        <div class="tm-log" id="tm-log"></div>
+      </div>
+    </div>
+
+    <div class="deal-no" id="deal-no">第 一 笔 · 收 匣</div>
+
+    <div class="shelf" id="shelf">
+      <div class="sf-h">架 上</div>
+      <div class="sf-list" id="sf-list"><div class="sf-empty">空</div></div>
+    </div>
+
+    <div class="bench" id="bench" hidden>
+      <div class="box-stage" id="box-stage">
+        <div class="cube" id="cube"></div>
+        <div class="box-hint">拖 着 转 · 点 注 释 面 可 改</div>
+      </div>
+      <div class="price">
+        <div class="pr-l">落 价</div>
+        <div class="pr-scale" id="pr-scale"></div>
+        <div class="pr-rule">只认「客人」与「系统」都点头的数；系统按注释的<b>类型</b>估价</div>
+        <div class="pr-fb" id="pr-fb"></div>
+        <div class="pr-tools">
+          <button class="bt-tool" id="btn-note">改 一 行 注</button>
+          <button class="bt-tool ghost" id="btn-quit">收 手</button>
+        </div>
+      </div>
+      <div class="inner" id="inner">
+        <div class="in-tag">内 页</div>
+        <div id="in-body"></div>
+      </div>
+    </div>
+
+    <div class="talk" id="talk">
+      <p class="tk" id="tk"></p>
+      <div class="tk-opts" id="tk-opts"></div>
+      <div class="tk-hint" id="tk-hint">空 格 / 点 一 下</div>
+    </div>
+
+    <!-- 第三笔：来买一段经历 -->
+    <div class="buyer" id="buyer" hidden>
+      <div class="by-box">
+        <div class="by-h">架 上 的 匣 子</div>
+        <div class="by-sub" id="by-sub">他要：愧疚</div>
+        <div class="by-list" id="by-list"></div>
+        <div class="by-row">
+          <button class="by-none" id="by-none">说 没 有</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="edit" id="edit" hidden>
+      <div class="ed-box">
+        <div class="ed-tag">改 一 行 注</div>
+        <input class="ed-in" id="ed-in" maxlength="28" autocomplete="off">
+        <div class="ed-hint" id="ed-hint">写「// 类型：某。可留。」——系统只认它词典里的类型。改类型，物证与旧档会按新类型重新估价。</div>
+        <div class="ed-chips" id="ed-chips"></div>
+        <div class="ed-row">
+          <button class="ed-ok" id="ed-ok">就 这 行</button>
+          <button class="ed-cancel" id="ed-cancel">算 了</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 打烊总结 -->
+  <section class="scr" id="scr-end">
+    <div class="end-in" id="end-in"></div>
+  </section>
+
+  <!-- 第四面 · 联动：匣内 -->
+  <section class="scr" id="scr-cross" aria-label="第四面 · 匣内">
+    <div class="xw-room" aria-hidden="true">
+      <div class="xw-glow"></div>
+      <div class="xw-grid"></div>
+      <div class="xw-noise"></div>
+    </div>
+
+    <header class="xw-top">
+      <div class="xw-role"><b>第 四 面</b><span>匣 内 · AI 觉 醒</span></div>
+      <div class="xw-stat">
+        <span class="xw-link" id="xw-link"><i></i>另 一 端：不 在 线</span>
+        <span class="xw-gaze" id="xw-gaze" aria-label="注视值"><em>注 视</em><span class="xw-eye"><i></i></span><span id="xw-gn">0 / 5</span></span>
+        <span class="xw-cal" id="xw-cal">校 准 ×0</span>
+        <button class="xw-quit" id="xw-quit" type="button">合 上</button>
+      </div>
+    </header>
+
+    <main class="xw-main">
+      <div class="xw-where">
+        <span class="xw-wlab">你 在</span>
+        <b class="xw-cname" id="xw-cell">眠</b>
+        <span class="xw-wsub" id="xw-wsub">六 面 各 是 一 扇 门，门 后 写 着 门 那 头 的 格 名。</span>
+      </div>
+
+      <div class="xw-stage" id="xw-stage">
+        <div class="xw-cube" id="xw-cube"></div>
+        <div class="xw-drag">拖 着 转 · 点 一 扇 门 推 开</div>
+      </div>
+
+      <div class="xw-doors" id="xw-doors"></div>
+
+      <div class="xw-hold" id="xw-hold" hidden>
+        <button class="xw-hbtn" id="xw-hbtn" type="button"><span>推 开</span><i></i></button>
+        <div class="xw-htip" id="xw-htip"></div>
+        <div class="xw-hsub">两 边 同 时 按 住，别 松</div>
+      </div>
+
+      <div class="xw-sys" id="xw-sys"></div>
+    </main>
+
+    <div class="xw-wait on" id="xw-wait">
+      <div class="xw-wcard">
+        <div class="xw-wt">等 另 一 扇 终 端</div>
+        <p class="xw-wp">这一关要两个窗口。<br>那边是《代码之下》里的 4D 校准台，看得见影子。</p>
+        <button class="xw-wb" id="xw-open" type="button">拉 起「代 码 之 下」窗 口</button>
+        <a class="xw-wa" id="xw-manual" href="../BeneathTheCode/index.html?cross=1" target="_blank" rel="noopener">没 弹 出 来？点 这 里 手 动 打 开</a>
+        <div class="xw-ws" id="xw-ws">正 在 等 它 应 声……</div>
+      </div>
+    </div>
+
+    <div class="xw-flash" id="xw-flash"><b>校 准</b><span>回 到 起 点</span></div>
+
+    <div class="xw-end" id="xw-end"></div>
+  </section>
+
+</div>
+<script src="js/legacy.js"></script>
+<script src="js/coop-core.js"></script>
+<script src="js/cross.js"></script>
+<script src="js/awake.js"></script>
+</body>
+</html>
