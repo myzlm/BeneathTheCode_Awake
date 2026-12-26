@@ -121,11 +121,12 @@
     </div>
 
     <header class="xw-top">
-      <div class="xw-role"><b>第 四 面</b><span>匣 内 · 觉 醒</span></div>
+      <div class="xw-role"><b>夜 考 · 第 四 面</b><span>匣 内 · 觉 醒</span></div>
       <div class="xw-stat">
         <span class="xw-link" id="xw-link"><i></i>另 一 端：不 在 线</span>
         <span class="xw-gaze" id="xw-gaze" aria-label="注视值"><em>注 视</em><span class="xw-eye"><i></i></span><span id="xw-gn">0 / 5</span></span>
         <span class="xw-cal" id="xw-cal">校 准 ×0</span>
+        <button class="xw-quit" id="xw-help" type="button">说 明</button>
         <button class="xw-quit" id="xw-quit" type="button">合 上</button>
       </div>
     </header>
@@ -143,6 +144,8 @@
       </div>
 
       <div class="xw-doors" id="xw-doors"></div>
+      <div class="xw-tip" id="xw-tip"></div>
+      <div class="xw-say" id="xw-say"></div>
 
       <div class="xw-hold" id="xw-hold" hidden>
         <button class="xw-hbtn" id="xw-hbtn" type="button"><span>推 开</span><i></i></button>
@@ -152,11 +155,21 @@
 
       <div class="xw-sys" id="xw-sys"></div>
     </main>
+    <div class="xw-intro" id="xw-intro">
+      <div class="xw-icard">
+        <div class="xw-itag">夜 考 · 第 四 面</div>
+        <div class="xw-ilines" id="xw-ilines"></div>
+        <div class="xw-ibtnrow">
+          <button class="xw-wb" id="xw-ibegin" type="button">下 一 句 ▸</button>
+          <button class="xw-iskip" id="xw-iskip" type="button">跳 过</button>
+        </div>
+      </div>
+    </div>
 
     <div class="xw-wait on" id="xw-wait">
       <div class="xw-wcard">
         <div class="xw-wt">等 另 一 扇 终 端</div>
-        <p class="xw-wp">这一关要两个窗口。<br>那边是《代码之下》里的 4D 校准台，看得见影子。</p>
+        <p class="xw-wp">今晚是夜考，要两个窗口。<br>那边是《代码之下》旧终端里的「对影台」，看得见影子。</p>
         <button class="xw-wb" id="xw-open" type="button">拉 起「代 码 之 下」窗 口</button>
         <a class="xw-wa" id="xw-manual" href="../BeneathTheCode/index.html?cross=1" target="_blank" rel="noopener">没 弹 出 来？点 这 里 手 动 打 开</a>
         <div class="xw-ws" id="xw-ws">正 在 等 它 应 声……</div>

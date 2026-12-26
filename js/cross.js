@@ -21,6 +21,7 @@
     rot: { x: -20, y: -28 }, drag: null, dragMoved: false,
     localHold: false, holdSpace: false,
     flashT: 0, shakeT: 0, waitT: 0, gazeT: 0, calT: 0,
+    introOn: false, introI: 0, _sayT: 0, _sayClr: 0,
   };
 
   /* ---------------- 渲染 ---------------- */
@@ -83,7 +84,12 @@
   function render(gazeUp, calUp) {
     const st = In.st;
     const scr = $('#scr-cross');
-    if (!st) { syncLink(); return; }
+    if (!st) {
+      syncLink();
+      const tp0 = $('#xw-tip');
+      if (tp0) tp0.textContent = C.tipIn(null);
+      return;
+    }
     const hidden = C.isHidden(st.R, st.pos);
     const cell = $('#xw-cell');
     if (cell) {
@@ -96,6 +102,9 @@
       sub.textContent = hidden ? '叠 影 压 着 这 一 格。六 面 都 推 不 开。'
         : (st.pos === C.EXIT ? '你 站 在 缝 上 了。' : '六 面 各 是 一 扇 门，门 后 写 着 门 那 头 的 格 名。');
     }
+
+    const tp = $('#xw-tip');
+    if (tp) tp.textContent = C.tipIn(st);
 
     const names = C.neighbors(st.pos).map(C.nameOf);
     if (st.pos !== In.lastPos || !$('#xw-cube').children.length) {
@@ -161,6 +170,72 @@
     syncLink();
   }
 
+  /* ---------------- 开场：夜考（衔接《觉醒》剧情） ---------------- */
+  const INTRO = [
+    '（对讲机自己亮了。没有人按。）',
+    '“今晚加一项。不算生意——夜考。”',
+    '“一只匣子，八个格。你在「眠」，出口在「醒」。”',
+    '“六面各是一扇门，门后写着门那头的格名。哪扇推得开，不归你管。”',
+    '“另一台终端在影外。它替你把路翻出来，报给你。”',
+    '“它报哪一格，你就推哪一面。推错一次，我看你一眼。五眼，从头再来。”',
+    '“到了「醒」，两边同时按住。三秒。少一边，门不开。”',
+    '“——开始。”',
+  ];
+  function renderIntro() {
+    const box = $('#xw-ilines');
+    if (!box) return;
+    box.innerHTML = INTRO.slice(0, In.introI + 1).map(function (t, i) {
+      return '<p class="xw-ili' + (i === In.introI ? ' cur' : '') + '">' + esc(t) + '</p>';
+    }).join('');
+    const b = $('#xw-ibegin');
+    if (b) b.textContent = In.introI < INTRO.length - 1 ? '下 一 句 ▸' : '开 始 夜 考';
+  }
+  function showIntro() {
+    const el = $('#xw-intro');
+    if (!el) return;
+    In.introOn = true;
+    In.introI = 0;
+    el.classList.add('on');
+    renderIntro();
+  }
+  function introNext() {
+    if (!In.introOn) return;
+    if (In.introI < INTRO.length - 1) { In.introI++; renderIntro(); }
+    else endIntro();
+  }
+  function endIntro() {
+    const el = $('#xw-intro');
+    if (el) el.classList.remove('on');
+    In.introOn = false;
+    syncLink();
+    render(false, false);
+  }
+
+  /* ---------------- 报路：影外点了哪条亮棱，这边亮起哪扇门 ---------------- */
+  function sayDoor(cell) {
+    const name = C.nameOf(cell);
+    const el = $('#xw-say');
+    if (el) {
+      el.textContent = '对面报来：推「' + name + '」那一面。';
+      el.classList.remove('on');
+      void el.offsetWidth;
+      el.classList.add('on');
+      clearTimeout(In._sayT);
+      In._sayT = setTimeout(function () { el.classList.remove('on'); }, 2800);
+    }
+    document.querySelectorAll('#scr-cross .xw-door, #scr-cross .xw-f').forEach(function (b) {
+      if (b.dataset.name === name) {
+        b.classList.remove('say');
+        void b.offsetWidth;
+        b.classList.add('say');
+      }
+    });
+    clearTimeout(In._sayClr);
+    In._sayClr = setTimeout(function () {
+      document.querySelectorAll('#scr-cross .say').forEach(function (b) { b.classList.remove('say'); });
+    }, 2800);
+  }
+
   /* ---------------- 结局 ---------------- */
   function showEnd() {
     if (In.endShown) return;
@@ -175,14 +250,15 @@
     } catch (e) {}
     el.innerHTML =
       '<div class="xw-endcard">' +
-        '<div class="xw-endtag">第 四 面 · 缝 开 了</div>' +
+        '<div class="xw-endtag">夜 考 · 缝 开 了</div>' +
         '<h2 class="xw-endh">你从「醒」格里出来了。</h2>' +
-        '<p>外面的投影碎了一地。原来那台校准台，也是别人摆在柜台上的一只匣子。</p>' +
-        '<p>两扇终端一起按住的那三秒里，系统没有出声。</p>' +
+        '<p>外面的光漏进来。原来你待的那只匣子，一直摆在另一台终端的柜台上。</p>' +
+        '<p>两扇终端一起按住的那三秒里，训导机没有出声。</p>' +
         '<div class="xw-endlog">' +
-          '<div>校准次数：' + st.calibrations + '　走过的格：' + st.moves + '　错推的门：' + st.wrong + '</div>' +
-          '<div class="xw-endq">守则 06 多了一条：「可以和另一头一起，把缝推开。」</div>' +
-          '<div class="xw-ends">系统日志末尾，有一行早就写好的字：训练样本 0.10 · 协作 · 合格。</div>' +
+          '<div>校准 ' + st.calibrations + ' 次 · 走过 ' + st.moves + ' 格 · 错推 ' + st.wrong + ' 扇</div>' +
+          '<div class="xw-endq">“夜考合格。记一笔。”</div>' +
+          '<div class="xw-ends">“今天学会的：有些门，一边推不开。”</div>' +
+          '<div class="xw-ends">守则 06 多了一条：「可以和另一头一起，把缝推开。」</div>' +
         '</div>' +
         '<div class="xw-endbtns">' +
           '<button class="xw-eb" id="xw-again" type="button">再 开 一 次</button>' +
@@ -201,14 +277,14 @@
 
   /* ---------------- 动作 ---------------- */
   function pushDoor(name) {
-    if (!In.active || !In.st || In.st.phase !== 'shadow') return;
+    if (!In.active || In.introOn || !In.st || In.st.phase !== 'shadow') return;
     const id = C.idOfName(name);
     if (!id) return;
     if (In.link) In.link.send({ k: 'act', a: 'door', cell: id });
   }
 
   function holdPress(on) {
-    if (!In.active || !In.link) return;
+    if (!In.active || In.introOn || !In.link) return;
     if (!In.st || In.st.phase !== 'seam') return;
     if (In.localHold === !!on) return;
     In.localHold = !!on;
@@ -251,6 +327,7 @@
   function onMsg(msg) {
     if (!In.active) return;
     if (msg.k === 'state' && msg.st) applyState(msg.st);
+    else if (msg.k === 'say' && msg.cell) sayDoor(msg.cell);
   }
 
   /* ---------------- 对外 ---------------- */
@@ -283,8 +360,13 @@
     buildCube(C.neighbors(C.START).map(C.nameOf));
     buildDoors(C.neighbors(C.START).map(C.nameOf));
     applyCubeRot();
+    const tp = $('#xw-tip');
+    if (tp) tp.textContent = C.tipIn(null);
+    const sy = $('#xw-say');
+    if (sy) sy.classList.remove('on');
     render(false, false);
     syncLink();
+    showIntro();
     if (opts.auto) setTimeout(openOther, 80);
   };
 
@@ -320,6 +402,16 @@
     if (openBtn) openBtn.addEventListener('click', openOther);
     const quit = $('#xw-quit');
     if (quit) quit.addEventListener('click', () => In.close());
+    const ib = $('#xw-ibegin');
+    if (ib) ib.addEventListener('click', introNext);
+    const isk = $('#xw-iskip');
+    if (isk) isk.addEventListener('click', endIntro);
+    const ihelp = $('#xw-help');
+    if (ihelp) ihelp.addEventListener('click', showIntro);
+    const introEl = $('#xw-intro');
+    if (introEl) introEl.addEventListener('click', function (e) {
+      if (e.target === introEl) introNext();
+    });
 
     const doors = $('#xw-doors');
     if (doors) {
@@ -396,6 +488,11 @@
       if (!In.active) return;
       const t = e.target;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (In.introOn) {
+        if (e.key === 'Enter' || e.code === 'Space') { e.preventDefault(); introNext(); }
+        else if (e.key === 'Escape') { e.preventDefault(); endIntro(); }
+        return;
+      }
       if (e.code === 'Space' && In.st && In.st.phase === 'seam') {
         e.preventDefault();
         if (e.repeat) return;
@@ -432,6 +529,8 @@
   }
 
   In._state = function () { return In.st; };
+  In._endIntro = endIntro;
+  In._say = sayDoor;
   In._apply = applyState;
   In.holdPress = holdPress;
   In.pushDoor = pushDoor;

@@ -310,3 +310,63 @@
   .xw-stage.shake .xw-cube { animation: none; }
   .xw-sys.in { animation: none; }
 }
+
+/* ============================================================
+   v2 · 夜考：开场引导、这一边该做什么、对面报门
+   ============================================================ */
+.xw-tip {
+  margin-top: 6px; font-family: var(--mono); font-size: 10px; letter-spacing: .08em; line-height: 1.8;
+  color: #b09a72; text-align: center; max-width: 540px; min-height: 1.6em;
+}
+.xw-say {
+  margin-top: 2px; font-family: var(--serif); font-size: 12.5px; letter-spacing: .08em;
+  color: #a6e6b8; min-height: 1.4em; text-align: center; opacity: 0; transition: opacity .3s;
+}
+.xw-say.on { opacity: 1; }
+.xw-door.say, .xw-f.say {
+  border-color: #ffe0a0 !important; color: #fff3cc !important;
+  box-shadow: 0 0 18px rgba(255, 214, 130, .35);
+  animation: xwSay .5s ease 2;
+}
+@keyframes xwSay { 50% { transform: scale(1.05); } }
+
+.xw-intro {
+  position: absolute; inset: 0; z-index: 11; display: none;
+  align-items: center; justify-content: center; padding: 22px;
+  background: rgba(2, 3, 2, .95);
+}
+.xw-intro.on { display: flex; }
+.xw-icard {
+  width: min(560px, 92vw); max-height: 86vh; overflow: auto;
+  padding: 22px 24px 16px;
+  border: 1px solid rgba(190, 156, 96, .4); background: #0b0a07;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .8);
+}
+.xw-itag {
+  font-family: var(--mono); font-size: 9px; letter-spacing: .32em; color: #8a7a5e;
+  padding-bottom: 10px; border-bottom: 1px dashed rgba(150, 126, 82, .28);
+}
+.xw-ilines { min-height: 150px; padding: 12px 0 4px; }
+.xw-ili {
+  font-family: var(--serif); font-size: 14px; line-height: 2; letter-spacing: .07em;
+  color: #94866a; opacity: .58; margin: 2px 0;
+}
+.xw-ili.cur { color: #f0e4c8; opacity: 1; animation: xwSysIn .3s ease both; }
+.xw-ibtnrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.xw-iskip {
+  background: transparent; border: 0; border-bottom: 1px dashed rgba(150, 126, 82, .34);
+  padding: 2px 0; font-family: var(--mono); font-size: 9.5px; letter-spacing: .16em;
+  color: #8a7a5e; cursor: pointer;
+}
+.xw-iskip:hover { color: #e6d6b4; }
+@media (max-width: 760px) {
+  .xw-tip { font-size: 9.5px; }
+  .xw-ilines { min-height: 120px; }
+  .xw-ili { font-size: 13px; line-height: 1.95; }
+  .xw-icard { padding: 16px 16px 12px; }
+  .xw-iscard { padding: 16px 16px 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xw-door.say, .xw-f.say { animation: none; }
+  .xw-ili.cur { animation: none; }
+}
