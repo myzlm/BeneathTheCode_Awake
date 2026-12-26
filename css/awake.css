@@ -526,3 +526,110 @@ button { font-family: inherit; }
   .end-samples { margin-bottom: 10px; }
   .el-row span { flex-basis: 92px; }
 }
+
+
+/* ============================================================
+   v3 · 画面：灯、纸纹、卡顿与微恐
+   ============================================================ */
+
+/* 店内：暗角 + 扫描线 */
+#scr-shop .room::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .018) 0 1px, transparent 1px 3px);
+  opacity: .6;
+}
+#scr-shop .room::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  box-shadow: inset 0 0 180px 44px rgba(0, 0, 0, .8);
+  background: radial-gradient(74% 64% at 50% 38%, transparent 54%, rgba(0, 0, 0, .5) 100%);
+}
+
+/* 灯管偶尔闪一下 */
+.rm-lamp { animation: lampFlick 11s infinite steps(1); }
+.rm-glow { animation: glowFlick 11s infinite steps(1); }
+@keyframes lampFlick {
+  0%, 90%, 92.4%, 94.2%, 96%, 100% { opacity: 1; }
+  90.6% { opacity: .5; } 91.8% { opacity: .92; } 93.2% { opacity: .42; } 94.8% { opacity: 1; } 95.2% { opacity: .7; }
+}
+@keyframes glowFlick {
+  0%, 90%, 94%, 96.2%, 100% { opacity: 1; }
+  90.8% { opacity: .62; } 92% { opacity: .9; } 93.4% { opacity: .5; } 95% { opacity: .82; }
+}
+
+/* 终端：细扫描线 + 闪烁光标 */
+.rm-term {
+  background-image: linear-gradient(rgba(4, 9, 6, .82), rgba(4, 9, 6, .82)),
+    repeating-linear-gradient(0deg, rgba(160, 210, 180, .035) 0 1px, transparent 1px 3px);
+}
+.tm-h::after {
+  content: ''; display: inline-block; width: 5px; height: 8px; margin-left: 6px;
+  background: #6f9a80; vertical-align: -1px; animation: curBlink 1.1s steps(1) infinite;
+}
+@keyframes curBlink { 50% { opacity: 0; } }
+
+/* 开机日志末尾的光标 */
+.boot-log .bl:last-child::after {
+  content: ''; display: inline-block; width: .5em; height: .95em; margin-left: 5px;
+  vertical-align: -2px; background: #7fa88c; opacity: .8;
+  animation: curBlink 1s steps(1) infinite;
+}
+
+/* 对白：对讲机的话是暖的，旁白是灰的 */
+.tk.radio { color: #ecd9ae; }
+
+/* 卡顿 */
+.tk.gl {
+  color: #f5e4bf;
+  text-shadow: 2px 0 rgba(226, 178, 92, .55), -2px 0 rgba(124, 191, 148, .42);
+  animation: tkGl .2s steps(2) 2 both;
+}
+@keyframes tkGl {
+  0%   { transform: none; clip-path: inset(0 0 0 0); }
+  25%  { transform: translate(-3px, 1px) skewX(-1.4deg); clip-path: inset(6% 0 14% 0); }
+  50%  { transform: translate(2px, -1px) skewX(1deg); clip-path: inset(0 0 4% 0); }
+  75%  { transform: translate(-1px, 0) skewX(0); }
+  100% { transform: none; clip-path: inset(0 0 0 0); }
+}
+#app.gl .room { animation: roomGl .2s steps(2) 3; }
+@keyframes roomGl {
+  0%, 100% { filter: brightness(1); transform: none; }
+  50% { filter: brightness(1.2) contrast(1.05); transform: translate(1px, -1px); }
+}
+#app.gl .rm-term {
+  border-color: rgba(201, 162, 94, .6);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .5), 0 0 26px rgba(201, 162, 94, .18);
+}
+#app.gl .rm-radio::after {
+  background: #d8a24a; box-shadow: 0 0 12px #d8a24a; opacity: .95; animation: none;
+}
+.tm-l.tm-gl { color: #c79a52; letter-spacing: .12em; }
+
+/* 匣面：内描边角线，像档案卡 */
+.face::before {
+  content: ''; position: absolute; inset: 5px; pointer-events: none;
+  border: 1px solid rgba(200, 170, 110, .1);
+}
+
+/* 内页：信纸横线 + 右下折角 */
+.inner {
+  background-image:
+    repeating-linear-gradient(180deg, transparent 0 31px, rgba(90, 70, 40, .085) 31px 32px),
+    linear-gradient(170deg, #e9ddc2 0%, #d7c8a6 100%);
+}
+.inner::after {
+  content: ''; position: absolute; right: 0; bottom: 0; width: 26px; height: 26px;
+  background: linear-gradient(135deg, transparent 49%, rgba(74, 56, 30, .72) 50%);
+}
+
+/* 键盘可点处：焦点环 */
+.tk-opt:focus-visible, .pr-b:focus-visible, .bt-tool:focus-visible,
+.boot-opt:focus-visible, .by-offer:focus-visible, .by-edit:focus-visible,
+.by-none:focus-visible, .ed-ok:focus-visible, .ed-cancel:focus-visible,
+.end-again:focus-visible, .chip:focus-visible {
+  outline: 1px solid rgba(235, 200, 130, .8); outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rm-lamp, .rm-glow, .tk.gl, #app.gl .room, .tm-h::after,
+  .boot-log .bl:last-child::after { animation: none; }
+}

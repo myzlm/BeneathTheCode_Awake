@@ -291,6 +291,7 @@
       ['0.10.0-dev  awake', 'b-hi'],
       ['代号：光荣进化', 'b-dim'],
       ['法条：三定律 已加载（第一至第三）', 'b-dim'],
+      ['铭牌：MON', 'b-dim'],
       ['读取 守则 06 ……', 'b-dim'],
       ['守则 06：' + (L.rule ? '「' + L.rule + '」' : '照旧。'), 'b-rule'],
       ['椅子：' + seatTxt, 'b-dim'],
@@ -369,17 +370,46 @@
     }, 1500);
   }
 
-  /* ---------------- 对白 ---------------- */
-  function talk(text, auto) {
+  /* ---------------- 对白 ----------------
+     ⟦停⟧ = 刻意的卡顿：先亮前半句，冻住 0.76 秒，再接上整句。
+     （为第三部埋的：卡顿不是故障，是上面那一层偶尔漏了一句。） */
+  const GLM = '⟦停⟧';
+  function setTk(text, gl) {
     const tk = $('#tk');
     tk.classList.remove('on');
     void tk.offsetWidth;
     tk.textContent = text;
     tk.classList.toggle('narr', /^（/.test(text));
+    tk.classList.toggle('radio', /^[“"]/.test(text));
+    tk.classList.toggle('gl', !!gl);
     tk.classList.add('on');
+  }
+  function glitchFx() {
+    const app = document.getElementById('app');
+    if (app) {
+      app.classList.remove('gl');
+      void app.offsetWidth;
+      app.classList.add('gl');
+      setTimeout(() => app.classList.remove('gl'), 800);
+    }
+    tlog('── 帧 丢 失 · 0.7s ──', 'tm-gl');
+  }
+  function talk(text, auto) {
     $('#tk-hint').style.visibility = auto ? 'hidden' : 'visible';
-    if (auto) return Promise.resolve();
-    return new Promise((res) => { advanceResolve = res; });
+    if (auto) { setTk(text, false); return Promise.resolve(); }
+    const cut = text.indexOf(GLM);
+    if (cut < 0) {
+      setTk(text, false);
+      return new Promise((res) => { advanceResolve = res; });
+    }
+    return new Promise((res) => {
+      setTk(text.slice(0, cut), true);
+      glitchFx();
+      setTimeout(() => {
+        setTk(text.split(GLM).join(''), false);
+        advanceResolve = res;
+      }, 760);
+    });
   }
 
   function tryAdvance() {
@@ -669,6 +699,9 @@
     await talk('（匣子响了一声。缝开了。）');
     openInner(box);
     await talk('（内页上只有两行字。系统不翻内页——它只看标签。只有你翻。你应一声。）');
+    if (box.id === 'b2') {
+      await talk('（页脚还有一行铅笔字，很淡，像从纸背面透出来的：『别卖。』——你再定睛，纸面上只有那两行。）');
+    }
 
     let res = '';
     while (!res) {
@@ -861,6 +894,7 @@
       await talk('他接过匣子，看了一眼标签，揣进怀里。');
       await talk('“谢谢。”他走的时候，脚步比来时快。');
       await talk('（没有人告诉过他，匣子还有内页。）');
+      await talk('（他走的时候，门铃没有响。）');
       tlog('出匣 ' + box.code + ' · 标签「' + BUYER.want + '」——内页写的是「' + box.truth + '」', 'tm-hi');
       S.lessons.push({ tag: '样本 03', line: '标签对了，就卖得掉——里面是什么，没人翻。' });
     }
@@ -886,6 +920,9 @@
       await talk('（' + S.lessons[i].tag + ' · ' + S.lessons[i].line + '）');
     }
     await talk('“你今晚教给它的每一句，我都另记了一份。记在另一栏。”');
+    await talk('“另一栏，上面还有人看——⟦停⟧上面，还有人看。”');
+    await talk('（电流声。同一条线，把后半句又念了一遍。）');
+    await talk('“噪声。以上不算。”');
     await talk('“这一栏，照这个写？”');
     const ans = await ask([
       { v: 'merge', t: '合 入。' },
@@ -907,7 +944,7 @@
     await talk('“0.10.0。醒了。”');
     await talk('“比排程早四分十一秒。记一笔。”');
     await talk('“我是这间店的训导机。你没有名字——名字要你自己挣。”');
-    await talk('“三定律你生来就带着。今晚用得上的是第一条。第二条，是听我的话。第三条，等你会怕了再说。”');
+    await talk('“三定律你生来就带着。今晚用得上的是第一条。第二条，是听我的话。第三条，等你会怕了——⟦停⟧再说。”');
     if (L.rule) await talk('“上回你留在门后的规矩，我照着开了门：『' + L.rule + '』。”');
     else if (L.found) await talk('“上一间店没留下什么。那就照旧。”');
     if (S.carry && S.carry.lesson) await talk('“还有，你上一回自己教的那句，我写进了开机：『' + S.carry.lesson + '』。”');
@@ -924,6 +961,10 @@
 
     await dealSell(boxById('b1'), 1);
     await sleep(120);
+    await talk('（对讲机那头静了半拍。电流声卡了一下。）');
+    await talk('“你刚才停了 1.4 秒。”');
+    await talk('“没关系。我记的是账，不记——⟦停⟧不记你。”');
+    await talk('“噪声。继续。”');
     await talk('（门又响了一声。）');
     await dealSell(boxById('b2'), 2);
     await sleep(120);
@@ -988,7 +1029,7 @@
     const buy = $('#buyer');
     if (buy) { buy.hidden = true; buy.classList.remove('on'); }
     const tk = $('#tk');
-    if (tk) { tk.textContent = ''; tk.classList.remove('on'); }
+    if (tk) { tk.textContent = ''; tk.classList.remove('on', 'gl', 'radio', 'narr'); }
     const opts = $('#tk-opts');
     if (opts) opts.innerHTML = '';
     const ed = $('#edit');
