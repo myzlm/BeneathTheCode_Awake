@@ -26,6 +26,76 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const clone = (o) => JSON.parse(JSON.stringify(o));
 
+  /* ---------------- 声音：灯下的房间与手边的轻响（可关） ----------------
+     全部由 WebAudio 现场合成，不加载任何音频文件；没点过页面之前不出声。 */
+  const SND_KEY = 'awake_snd_v1';
+  const Snd = {
+    ctx: null, master: null, on: true,
+    init() {
+      if (this.ctx) return true;
+      try {
+        const AC = global.AudioContext || global.webkitAudioContext;
+        if (!AC) return false;
+        this.ctx = new AC();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0.5;
+        this.master.connect(this.ctx.destination);
+        return true;
+      } catch (e) { this.ctx = null; return false; }
+    },
+    resume() { try { if (this.on && this.init() && this.ctx.state === 'suspended') this.ctx.resume(); } catch (e) {} },
+    tone(freq, dur, type, vol, delay, slideTo) {
+      if (!this.on) return;
+      try {
+        if (!this.init()) return;
+        const t = this.ctx.currentTime + (delay || 0);
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = type || 'sine';
+        o.frequency.setValueAtTime(freq, t);
+        if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); g.connect(this.master);
+        o.start(t); o.stop(t + dur + 0.03);
+      } catch (e) {}
+    },
+    noise(dur, vol, freq, q, delay) {
+      if (!this.on) return;
+      try {
+        if (!this.init()) return;
+        const t = this.ctx.currentTime + (delay || 0);
+        const n = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
+        const buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+        const src = this.ctx.createBufferSource(); src.buffer = buf;
+        const flt = this.ctx.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = freq || 1200; flt.Q.value = q || 0.8;
+        const g = this.ctx.createGain(); g.gain.value = vol;
+        src.connect(flt); flt.connect(g); g.connect(this.master);
+        src.start(t);
+      } catch (e) {}
+    },
+    tick() { this.tone(520, 0.045, 'triangle', 0.035); },
+    key() { this.tone(190, 0.09, 'triangle', 0.075, 0, 120); this.noise(0.04, 0.03, 2200); },
+    ok() { this.tone(523, 0.18, 'sine', 0.055); this.tone(784, 0.32, 'sine', 0.045, 0.09); },
+    no() { this.tone(130, 0.2, 'sawtooth', 0.028, 0, 90); this.noise(0.07, 0.02, 500); },
+    paper() { this.noise(0.26, 0.05, 2600, 0.6); },
+    bell() { this.tone(880, 0.5, 'sine', 0.032); this.tone(1320, 0.5, 'sine', 0.018, 0.03); },
+    glitch() { this.noise(0.2, 0.055, 300, 0.7); this.tone(62, 0.22, 'square', 0.018); },
+    setOn(v) {
+      this.on = !!v;
+      try { global.localStorage.setItem(SND_KEY, this.on ? '1' : '0'); } catch (e) {}
+      this.syncBtn();
+    },
+    load() { try { if (global.localStorage.getItem(SND_KEY) === '0') this.on = false; } catch (e) {} },
+    syncBtn() {
+      const b = $('#snd-btn');
+      if (b) { b.classList.toggle('off', !this.on); b.textContent = this.on ? '声 音 · 开' : '声 音 · 关'; }
+    },
+  };
+
   /* ---------------- 系统词典：类型 → 系统认的价 ----------------
      物证、旧档、注释三面共用这一个区间（系统按类型估价）。 */
   const KB = {
@@ -504,6 +574,7 @@
   /* ---------------- 第一句话 ---------------- */
   function chooseFirst(key) {
     if (S.first) return;
+    Snd.resume(); Snd.tick();
     S.first = key;
     pendingSave = null;
     S.save = { stage: null };
@@ -545,6 +616,7 @@
       app.classList.add('gl');
       setTimeout(() => app.classList.remove('gl'), 800);
     }
+    Snd.glitch();
     tlog('── 帧 丢 失 · 0.7s ──', 'tm-gl');
   }
   function talk(text, auto) {
@@ -567,6 +639,8 @@
 
   function tryAdvance() {
     if (!advanceResolve) return;
+    Snd.resume();
+    Snd.tick();
     const r = advanceResolve;
     advanceResolve = null;
     r();
@@ -581,6 +655,7 @@
         b.className = 'tk-opt';
         b.textContent = o.t;
         b.onclick = () => {
+          Snd.resume(); Snd.tick();
           box.innerHTML = '';
           res(o.v);
         };
@@ -697,9 +772,12 @@
     if (c) c.style.transform = 'rotateX(' + rot.x + 'deg) rotateY(' + rot.y + 'deg)';
   }
 
-  function fb(t) {
+  function fb(t, kind) {
     const el = $('#pr-fb');
-    if (el) el.textContent = t || '';
+    if (!el) return;
+    el.textContent = t || '';
+    el.classList.toggle('ok', kind === 'ok');
+    el.classList.toggle('no', kind === 'no');
   }
 
   function shake() {
@@ -722,6 +800,7 @@
     buildCube(box);
     applyRot();
     fb('');
+    Snd.resume(); Snd.paper();
   }
 
   function benchOff() {
@@ -743,6 +822,7 @@
     const b = $('#bench');
     if (b) b.classList.add('opened');
     if (inn) inn.classList.add('on');
+    Snd.resume(); Snd.paper();
   }
 
   function refreshCube(box) {
@@ -780,7 +860,8 @@
       S.haggle = null;
       box.price = v;
       persist();
-      fb('两边都认。');
+      fb('两边都认。', 'ok');
+      Snd.resume(); Snd.ok();
       H.res({ price: v });
       return;
     }
@@ -792,7 +873,8 @@
     } else {
       msg = '客人不认：' + String(box.guestNo).replace('{v}', String(v));
     }
-    fb(msg);
+    fb(msg, 'no');
+    Snd.resume(); Snd.no();
     tlog('试 ' + v + ' → ' + (j.guestOK ? '系统不认（按「' + box.label + '」只认 ' + fmtRange(j.kb) + '）'
       : j.sysOK ? '客人不认' : '两边都不认'), 'tm-soft');
     shake();
@@ -806,14 +888,16 @@
     if (v === null) return;
     const lbl = parseLabel(v);
     if (!lbl) {
-      fb('系统不认识这个类型。它只认词典里的：' + KB_ORDER.join(' / '));
+      fb('系统不认识这个类型。它只认词典里的：' + KB_ORDER.join(' / '), 'no');
+      Snd.resume(); Snd.no();
       tlog('改注被拒：类型不认识', 'tm-soft');
       return;
     }
     if (lbl === box.label) { fb('还是「' + lbl + '」。什么都没变。'); return; }
     setLabel(box, lbl, 'bench');
     refreshCube(box);
-    fb('注改了：类型「' + lbl + '」。物证与旧档改认 ' + fmtRange(KB[lbl]) + '。');
+    Snd.resume(); Snd.paper();
+    fb('注改了：类型「' + lbl + '」。物证与旧档改认 ' + fmtRange(KB[lbl]) + '。', 'ok');
   }
 
   /* ---------------- 收匣：一笔生意的完整流程 ---------------- */
@@ -1211,6 +1295,7 @@
 
   function endScreen(r) {
     clearSave();
+    Snd.resume(); Snd.bell();
     const st = S.stats;
     const o = outcome();
     const rows = [];
@@ -1379,6 +1464,16 @@
     const none = $('#by-none');
     if (none) none.addEventListener('click', () => buyerPick({ type: 'none' }));
 
+    const sndBtn = $('#snd-btn');
+    if (sndBtn) sndBtn.addEventListener('click', () => {
+      Snd.on = !Snd.on;
+      try { global.localStorage.setItem(SND_KEY, Snd.on ? '1' : '0'); } catch (e) {}
+      Snd.syncBtn();
+      if (Snd.on) { Snd.resume(); Snd.tick(); }
+    });
+    Snd.load();
+    Snd.syncBtn();
+
     const cont = $('#boot-continue');
     if (cont) cont.addEventListener('click', continueFromSave);
     const rest = $('#boot-restart');
@@ -1453,6 +1548,16 @@
     t('dom chips=6', document.querySelectorAll('#ed-chips .chip').length === 6);
     t('dom 架子/买主/笔数', !!$('#shelf') && !!$('#buyer') && !!$('#deal-no'));
     t('dom 存档入口', !!$('#boot-resume') && !!$('#boot-continue') && !!$('#boot-restart') && !!$('#sv-btn'));
+    t('dom 质感元素', !!$('.rm-dust') && !!$('#snd-btn') && !!$('#top-tools') && getComputedStyle($('#app'), '::after').content !== 'none');
+    t('snd 默认开/可关', (function () {
+      const old = Snd.on;
+      Snd.on = true; Snd.syncBtn();
+      const b = $('#snd-btn'); const a = b && b.textContent === '声 音 · 开';
+      Snd.on = false; Snd.syncBtn();
+      const c = b && b.textContent === '声 音 · 关' && b.classList.contains('off');
+      Snd.on = old; Snd.syncBtn();
+      return a && c;
+    })());
 
     /* 存档：快照往返（不落盘，不动真档） */
     t('save 阶段齐', Object.keys(STAGE_LABEL).every((k) => typeof STAGE_LABEL[k] === 'string'));
@@ -1562,7 +1667,7 @@
     S: S, KB: KB, KB_ORDER: KB_ORDER, judge: judge, parseLabel: parseLabel,
     finalLesson: finalLesson, boxById: boxById,
     snapshot: makeSnapshot, restore: restoreFromSave, saveNow: persist,
-    continueFromSave: continueFromSave,
+    continueFromSave: continueFromSave, Snd: Snd,
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
