@@ -1082,3 +1082,11 @@ button { font-family: inherit; }
   .box-stage, .rm-dust, .rm-lamp, .tk-hint,
   .el-row, .es-row, .ed-box, .by-box, .inner.on { animation: none !important; }
 }
+
+/* v6 · 配乐按钮 */
+#mus-btn { letter-spacing: .1em; }
+#mus-btn.off { color: #6f6653; border-color: rgba(150, 130, 90, .18); }
+@media (max-width: 640px) {
+  .top-tools { gap: 4px; }
+  .top-tools .sv-btn { letter-spacing: .04em; padding: 5px 6px 5px 7px; }
+}

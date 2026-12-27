@@ -343,6 +343,7 @@
     In.prevOn = !!(document.querySelector('#scr-cross').classList.contains('on'));
     if (A && A.S && A.S.scr) In.prevScr = A.S.scr;
     showCross(true);
+    if (global.Music && global.Music.setMood) global.Music.setMood('cross');
     In.active = true;
     In.peer = false;
     In.st = null;
@@ -380,6 +381,13 @@
     const fl = $('#xw-flash');
     if (fl) fl.classList.remove('on');
     showCross(false);
+    try {
+      const A = global.Awake;
+      if (global.Music && global.Music.setMood) {
+        const s = A && A.S && A.S.scr;
+        global.Music.setMood(s === 'end' ? 'end' : s === 'boot' ? 'boot' : 'shop');
+      }
+    } catch (e) {}
   };
 
   /* ---------------- 接线 ---------------- */

@@ -327,6 +327,9 @@
       if (el) el.classList.toggle('on', k === name);
     });
     S.scr = name;
+    if (global.Music && global.Music.setMood) {
+      global.Music.setMood(name === 'boot' ? 'boot' : name === 'end' ? 'end' : 'shop');
+    }
   }
 
   const CN = ['零', '一', '二', '三'];
@@ -568,6 +571,7 @@
     if (!restoreFromSave(o)) { startBoot(true); return; }
     S.run++;
     showScr('shop');
+    if (global.Music) global.Music.start();
     runFlow(o.stage);
   }
 
@@ -575,6 +579,7 @@
   function chooseFirst(key) {
     if (S.first) return;
     Snd.resume(); Snd.tick();
+    if (global.Music) global.Music.start();
     S.first = key;
     pendingSave = null;
     S.save = { stage: null };
@@ -617,6 +622,7 @@
       setTimeout(() => app.classList.remove('gl'), 800);
     }
     Snd.glitch();
+    if (global.Music) global.Music.flash('tense', 1500);
     tlog('── 帧 丢 失 · 0.7s ──', 'tm-gl');
   }
   function talk(text, auto) {
@@ -801,6 +807,7 @@
     applyRot();
     fb('');
     Snd.resume(); Snd.paper();
+    if (global.Music) global.Music.setMood('deal');
   }
 
   function benchOff() {
@@ -811,6 +818,7 @@
     const inn = $('#inner');
     if (inn) inn.classList.remove('on');
     fb('');
+    if (global.Music && S.scr === 'shop') global.Music.setMood('shop');
   }
 
   function openInner(box) {
@@ -823,6 +831,7 @@
     if (b) b.classList.add('opened');
     if (inn) inn.classList.add('on');
     Snd.resume(); Snd.paper();
+    if (global.Music) global.Music.setMood('inner');
   }
 
   function refreshCube(box) {
@@ -1070,6 +1079,7 @@
   async function buyPanel() {
     setDeal(3, '出 匣');
     benchOff();
+    if (global.Music) global.Music.setMood('deal');
 
     const panel = $('#buyer');
     if (!S.shelf.length) {
@@ -1169,6 +1179,7 @@
   async function auditTalk() {
     setDeal(0, '打 烊');
     benchOff();
+    if (global.Music) global.Music.setMood('end');
     const st = S.stats;
     const radio = $('#rm-radio');
     if (radio) radio.classList.add('on');
@@ -1191,6 +1202,7 @@
 
   async function auditAsk() {
     setDeal(0, '打 烊');
+    if (global.Music) global.Music.setMood('end');
     const radio = $('#rm-radio');
     if (radio) radio.classList.add('on');
     talk('“这一栏，照这个写？”', true);
@@ -1473,6 +1485,12 @@
     });
     Snd.load();
     Snd.syncBtn();
+    const musBtn = $('#mus-btn');
+    if (musBtn) musBtn.addEventListener('click', () => {
+      if (!global.Music) return;
+      global.Music.toggle();
+      if (global.Music.on) { Snd.resume(); Snd.tick(); }
+    });
 
     const cont = $('#boot-continue');
     if (cont) cont.addEventListener('click', continueFromSave);
@@ -1557,6 +1575,29 @@
       const c = b && b.textContent === '声 音 · 关' && b.classList.contains('off');
       Snd.on = old; Snd.syncBtn();
       return a && c;
+    })());
+    t('dom 音乐按钮', !!$('#mus-btn') && !!global.Music && typeof global.Music.setMood === 'function');
+    t('music 默认开/可关', (function () {
+      const Mu = global.Music; if (!Mu) return false;
+      const old = Mu.on;
+      Mu.on = true; Mu.syncBtn();
+      const b = $('#mus-btn'); const a = b && b.textContent === '乐 · 开';
+      Mu.on = false; Mu.syncBtn();
+      const c = b && b.textContent === '乐 · 关' && b.classList.contains('off');
+      Mu.on = old; Mu.syncBtn();
+      return a && c;
+    })());
+    t('music 情绪可切', (function () {
+      const Mu = global.Music; if (!Mu || !Array.isArray(Mu.moods)) return false;
+      const want = ['boot', 'shop', 'deal', 'inner', 'tense', 'end', 'cross'];
+      const old = Mu.mood;
+      const ok = want.every((k) => {
+        if (Mu.moods.indexOf(k) < 0) return false;
+        Mu.setMood(k);
+        return Mu.mood === k;
+      });
+      Mu.setMood(old);
+      return ok;
     })());
 
     /* 存档：快照往返（不落盘，不动真档） */
@@ -1655,6 +1696,7 @@
     S.legacy = fresh ? null : global.Legacy.fromLocal();
     S.carry = loadCarry();
     pendingSave = fresh ? null : loadSave();
+    if (global.Music) { global.Music.load(); global.Music.syncBtn(); }
     showScr('boot');
     startBoot(false);
     if (/[?&]selftest=1/.test(location.search)) setTimeout(selftest, 500);
@@ -1667,7 +1709,7 @@
     S: S, KB: KB, KB_ORDER: KB_ORDER, judge: judge, parseLabel: parseLabel,
     finalLesson: finalLesson, boxById: boxById,
     snapshot: makeSnapshot, restore: restoreFromSave, saveNow: persist,
-    continueFromSave: continueFromSave, Snd: Snd,
+    continueFromSave: continueFromSave, Snd: Snd, Music: global.Music,
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
