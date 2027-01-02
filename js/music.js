@@ -16,7 +16,7 @@
 
   const KEY = 'awake_music_v1';
   const BEAT = 1.16;                  /* ≈ 51.7 BPM，慢过心跳 */
-  const MOODS = ['boot', 'shop', 'deal', 'inner', 'tense', 'end', 'cross'];
+  const MOODS = ['boot', 'shop', 'deal', 'inner', 'tense', 'end', 'cross', 'rehearsal', 'dark', 'repair', 'net', 'last5', 'colophon', 'other', 'dead'];
 
   const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -51,6 +51,14 @@
     tense: { air: 0.65, sub: 0.95, pad: 0.78, pulse: 0.78, tense: 1.00, notes: 0.40 },
     end:   { air: 0.70, sub: 0.90, pad: 1.05, pulse: 0.08, tense: 0.00, notes: 1.00 },
     cross: { air: 0.50, sub: 1.00, pad: 0.82, pulse: 0.85, tense: 0.62, notes: 0.45 },
+    rehearsal: { air: 0.70, sub: 0.80, pad: 0.75, pulse: 0.28, tense: 0.22, notes: 0.62 },
+    dark:      { air: 0.90, sub: 0.90, pad: 0.24, pulse: 0.05, tense: 0.32, notes: 0.14 },
+    repair:    { air: 0.60, sub: 0.70, pad: 0.52, pulse: 0.52, tense: 0.12, notes: 0.36 },
+    net:       { air: 0.50, sub: 0.95, pad: 0.44, pulse: 0.86, tense: 0.70, notes: 0.40 },
+    last5:     { air: 0.80, sub: 1.00, pad: 0.46, pulse: 0.10, tense: 0.20, notes: 0.50 },
+    colophon:  { air: 0.75, sub: 0.85, pad: 0.42, pulse: 0.06, tense: 0.00, notes: 1.00 },
+    other:     { air: 0.65, sub: 0.70, pad: 0.55, pulse: 0.05, tense: 0.35, notes: 0.45 },
+    dead:      { air: 0.08, sub: 0.04, pad: 0.04, pulse: 0.00, tense: 0.06, notes: 0.00 },
   };
   const BASE = { air: 0.22, sub: 0.06, pad: 0.42, pulse: 0.30, tense: 0.045, notes: 0.92 };
   const BUS_NAMES = ['air', 'sub', 'pad', 'pulse', 'tense', 'notes'];

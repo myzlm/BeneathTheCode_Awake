@@ -1336,6 +1336,7 @@
     $('#end-again').onclick = resetAll;
     S.res = r;
     showScr('end');
+    if (global.Chapters && global.Chapters.attachEnd) { try { global.Chapters.attachEnd(); } catch (e) {} }
   }
 
   /* ---------------- 重来 ---------------- */
